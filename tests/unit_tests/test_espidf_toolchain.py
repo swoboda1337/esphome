@@ -5,6 +5,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 import json
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -1068,6 +1069,42 @@ def test_check_elf_missing(setup_core: Path) -> None:
     """A missing ELF is a warning and False, not a crash."""
     _setup_build(setup_core)
     assert toolchain.check_elf() is False
+
+
+def test_prune_build_tree(setup_core: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """Archives, the PCH and the compile database go; objects, the PCH
+    checksum, the ELFs and the ninja files stay."""
+    _setup_build(setup_core)
+    build = CORE.relative_build_path("build")
+    pch_dir = build / "esp-idf" / "src" / "CMakeFiles" / "__idf_src.dir"
+    pch_dir.mkdir(parents=True)
+    (build / "bootloader" / "esp-idf" / "hal").mkdir(parents=True)
+    gone = [
+        build / "esp-idf" / "src" / "libsrc.a",
+        build / "bootloader" / "esp-idf" / "hal" / "libhal.a",
+        pch_dir / "cmake_pch.hxx.gch",
+        build / "compile_commands.json",
+    ]
+    kept = [
+        pch_dir / "cmake_pch.hxx.gch.sum",
+        pch_dir / "application.cpp.obj",
+        build / "firmware.elf",
+        build / "build.ninja",
+        build / ".ninja_log",
+    ]
+    for path in gone + kept:
+        path.write_bytes(b"x" * 1024)
+    with caplog.at_level(logging.INFO):
+        toolchain.prune_build_tree()
+    assert not any(path.exists() for path in gone)
+    assert all(path.exists() for path in kept)
+    assert "Pruned 0 MB of build intermediates" in caplog.text
+
+
+def test_prune_build_tree_without_build_dir(setup_core: Path) -> None:
+    """Nothing to prune is not an error."""
+    _setup_build(setup_core)
+    toolchain.prune_build_tree()
 
 
 def test_run_compile_writes_the_pch_checksum_before_the_build(

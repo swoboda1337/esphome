@@ -301,11 +301,15 @@ def load_or_build_idedata(
     compiler-launcher path (ccache) the build was generated with, if any;
     commands in the compile DB are prefixed with it.
     """
-    if not compile_commands.is_file():
+    # A pruned build tree has no compile database; its cache still describes it
+    have_db = compile_commands.is_file()
+    if not have_db and not cache.is_file():
         _LOGGER.debug("No %s yet; skipping idedata generation", compile_commands)
         return None
 
-    if cache.is_file() and cache.stat().st_mtime >= compile_commands.stat().st_mtime:
+    if cache.is_file() and (
+        not have_db or cache.stat().st_mtime >= compile_commands.stat().st_mtime
+    ):
         try:
             cached = json.loads(cache.read_text(encoding="utf-8"))
         except (ValueError, OSError) as err:
@@ -319,6 +323,9 @@ def load_or_build_idedata(
                 return cached
             _LOGGER.debug("Regenerating idedata: cache %s fails validation", cache)
 
+    if not have_db:
+        _LOGGER.debug("No %s to regenerate idedata from", compile_commands)
+        return None
     data = idedata_from_build(compile_commands, launcher)
     data["prog_path"] = str(elf_path)
     cache.parent.mkdir(parents=True, exist_ok=True)

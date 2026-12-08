@@ -1131,3 +1131,35 @@ def check_elf() -> bool:
         _LOGGER.warning("ELF not found: %s", elf)
         return False
     return True
+
+
+def prune_enabled() -> bool:
+    """Whether the build tree is pruned after a successful compile."""
+    return get_bool_env("ESPHOME_PRUNE_BUILD")
+
+
+def prune_build_tree() -> None:
+    """Delete build outputs ninja regenerates from the kept objects in seconds.
+
+    The component archives copy every object a second time, the precompiled
+    header is served by ccache, and CMake rewrites the compile database on
+    every configure. Together they are about three fifths of an ESP32 build
+    tree. The ``.gch.sum`` next to the PCH is kept: ccache hashes it in
+    place of the PCH.
+    """
+    build_dir = CORE.relative_build_path("build")
+    if not build_dir.is_dir():
+        return
+    paths = [
+        *build_dir.rglob("*.a"),
+        *build_dir.rglob("*.gch"),
+        build_dir / "compile_commands.json",
+    ]
+    freed = 0
+    for path in paths:
+        try:
+            freed += path.stat().st_size
+            path.unlink()
+        except FileNotFoundError:
+            continue
+    _LOGGER.info("Pruned %.0f MB of build intermediates", freed / (1024 * 1024))
