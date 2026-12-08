@@ -560,6 +560,41 @@ def test_load_or_build_idedata_builds_and_caches(tmp_path: Path) -> None:
     mock_build.assert_not_called()
 
 
+def test_load_or_build_idedata_serves_cache_without_compile_db(
+    tmp_path: Path,
+) -> None:
+    """ESP-IDF builds delete the compile DB after caching; the cache still answers."""
+    compile_commands = _write_compile_commands(tmp_path)
+    cache = tmp_path / "cache" / "test.json"
+    with patch.object(
+        idedata, "get_toolchain_includes", return_value=["/toolchain/include"]
+    ):
+        data = idedata.load_or_build_idedata(
+            compile_commands, tmp_path / "firmware.elf", cache
+        )
+    compile_commands.unlink()
+    with patch.object(idedata, "idedata_from_build") as mock_build:
+        again = idedata.load_or_build_idedata(
+            compile_commands, tmp_path / "moved.elf", cache
+        )
+    mock_build.assert_not_called()
+    assert again == {**data, "prog_path": str(tmp_path / "moved.elf")}
+
+
+def test_load_or_build_idedata_bad_cache_without_compile_db(tmp_path: Path) -> None:
+    """Without a compile DB an unusable cache cannot be rebuilt."""
+    cache = tmp_path / "c.json"
+    cache.write_text("{}")
+    with patch.object(idedata, "idedata_from_build") as mock_build:
+        assert (
+            idedata.load_or_build_idedata(
+                tmp_path / "compile_commands.json", tmp_path / "f.elf", cache
+            )
+            is None
+        )
+    mock_build.assert_not_called()
+
+
 def test_load_or_build_idedata_rebuilds_bad_cache(tmp_path: Path) -> None:
     compile_commands = _write_compile_commands(tmp_path)
     cache = tmp_path / "cache.json"

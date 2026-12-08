@@ -226,6 +226,16 @@ def test_get_idedata_prog_path_points_at_firmware_elf(setup_core: Path) -> None:
     assert prog_path.parent.name == "build"
 
 
+def test_drop_compile_commands(setup_core: Path) -> None:
+    """CMake's exported compile database goes; a tree without one is fine."""
+    compile_commands, _ = _setup_build(setup_core)
+    toolchain.drop_compile_commands()
+    compile_commands.parent.mkdir(parents=True, exist_ok=True)
+    compile_commands.write_text("[]")
+    toolchain.drop_compile_commands()
+    assert not compile_commands.exists()
+
+
 def test_get_idf_env_sets_git_ceiling_directories(setup_core: Path) -> None:
     """The IDF env caps git's upward search at the config directory.
 

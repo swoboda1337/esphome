@@ -894,6 +894,7 @@ def compile_program(args: ArgsProtocol, config: ConfigType) -> int:
         from esphome.build_helpers.idedata import warn_if_idedata_missing
 
         warn_if_idedata_missing(toolchain.get_idedata)
+        toolchain.drop_compile_commands()
     elif CORE.using_native_toolchain:
         raise EsphomeError(
             f"Toolchain '{CORE.toolchain.value}' resolved but no platform "

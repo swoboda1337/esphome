@@ -1017,6 +1017,15 @@ def get_addr2line_path() -> Path:
     return _get_cmake_tool_path("CMAKE_ADDR2LINE")
 
 
+def drop_compile_commands() -> None:
+    """Delete CMake's exported compile database once idedata has been read from it.
+
+    The export inlines every response file, about 17 MB per ESP32 build,
+    and nothing reads it after idedata is cached.
+    """
+    CORE.relative_build_path("build", "compile_commands.json").unlink(missing_ok=True)
+
+
 def get_idedata() -> dict | None:
     """Derive idedata from the build's compile_commands.json.
 
