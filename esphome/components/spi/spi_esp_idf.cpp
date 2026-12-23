@@ -4,6 +4,7 @@
 
 #ifdef USE_ESP32
 #include <esp_err.h>
+#include <esp_idf_version.h>
 #include <esp_private/spi_common_internal.h>  // spi_bus_get_attr()
 #include <soc/soc_caps.h>
 #endif
@@ -323,6 +324,10 @@ bool SPIComponent::setup_hw_bus_() {
       buscfg.data6_io_num = -1;
       buscfg.data7_io_num = -1;
       buscfg.flags |= SPICOMMON_BUSFLAG_QUAD;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0) && ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(6, 1, 2)
+      // These versions give a quad bus on the native SPI pins the octal pin function, so use the GPIO matrix
+      buscfg.flags |= SPICOMMON_BUSFLAG_GPIO_PINS;
+#endif
     }
   }
   buscfg.max_transfer_sz = MAX_TRANSFER_SIZE;
