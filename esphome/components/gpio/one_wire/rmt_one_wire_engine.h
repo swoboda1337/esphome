@@ -58,6 +58,14 @@ class Engine {
   /// True while poll() or a blocking method runs, except inside on_done.
   bool is_busy() const { return this->busy_; }
   const Timing &get_timing() const { return this->timing_; }
+  /// How many queued transactions ended with each TransactionStatus, indexed by its value.
+  uint32_t get_status_count(one_wire::TransactionStatus status) const {
+    return this->status_counts_[static_cast<size_t>(status)];
+  }
+  /// Over every decoded read slot: the longest Low read as 1 and the shortest Low read as 0, in us. 0 and
+  /// UINT16_MAX until a slot of that value was read. Their distance to read_threshold is the timing margin.
+  uint16_t get_longest_one_low_us() const { return this->longest_one_low_us_; }
+  uint16_t get_shortest_zero_low_us() const { return this->shortest_zero_low_us_; }
   /// All queued and future work ends in HARDWARE_ERROR: at once, or when the engine call that runs now returns.
   void set_failed();
 
@@ -142,6 +150,10 @@ class Engine {
   uint8_t last_discrepancy_{0};
   bool last_device_{false};
   uint8_t search_no_answer_bit_{0};
+
+  uint32_t status_counts_[static_cast<size_t>(one_wire::TransactionStatus::TRANSACTION_STATUS_HARDWARE_ERROR) + 1]{};
+  uint16_t longest_one_low_us_{0};
+  uint16_t shortest_zero_low_us_{UINT16_MAX};
 
   Symbol tx_[MAX_MEM_WORDS];
   Symbol rx_[MAX_MEM_WORDS];

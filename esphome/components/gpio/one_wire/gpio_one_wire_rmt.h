@@ -93,6 +93,11 @@ class GPIORMTOneWireBus final : public one_wire::OneWireBus, public Component, p
   uint32_t poll_timeout_at_ms_{0};
   bool poll_timeout_set_{false};
   uint16_t dropped_calls_{0};
+  // Since boot, for dump_config(): blocking calls that failed, and calls dropped while the bus was in use
+  uint32_t resets_failed_{0};
+  uint32_t writes_failed_{0};
+  uint32_t reads_failed_{0};
+  uint32_t calls_dropped_{0};
 };
 
 }  // namespace esphome::gpio

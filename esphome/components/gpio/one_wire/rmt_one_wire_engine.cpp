@@ -219,10 +219,21 @@ bool Engine::decode_read_(size_t num_bits, uint8_t *out, size_t bit_offset) {
   }
   ESP_LOGV(TAG, "Read section: largest 1 Low %u us, smallest 0 Low %u us", largest_one, smallest_zero);
 #endif
-  return decode_read_slots(this->rx_, this->rx_count_, num_bits, out, bit_offset, this->timing_);
+  if (!decode_read_slots(this->rx_, this->rx_count_, num_bits, out, bit_offset, this->timing_))
+    return false;
+  for (size_t i = 0; i < num_bits; i++) {
+    const uint16_t low = this->rx_[i].duration0;
+    if (low < this->timing_.read_threshold_us) {
+      this->longest_one_low_us_ = std::max(this->longest_one_low_us_, low);
+    } else {
+      this->shortest_zero_low_us_ = std::min(this->shortest_zero_low_us_, low);
+    }
+  }
+  return true;
 }
 
 void Engine::finish_(TransactionStatus status) {
+  this->status_counts_[static_cast<size_t>(status)]++;
   Transaction *done = this->queue_.pop();
   this->step_ = Step::STEP_LINE_UNCHECKED;
   if (done->on_done == nullptr)

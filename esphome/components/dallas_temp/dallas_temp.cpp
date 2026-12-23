@@ -1,4 +1,6 @@
 #include "dallas_temp.h"
+
+#include <cinttypes>
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
@@ -35,7 +37,12 @@ void DallasTemperatureSensor::dump_config() {
     return;
   }
   LOG_ONE_WIRE_DEVICE(this);
-  ESP_LOGCONFIG(TAG, "  Resolution: %u bits", this->resolution_);
+  ESP_LOGCONFIG(TAG,
+                "  Resolution: %u bits\n"
+                "  Stats since boot: ok %" PRIu32 ", conversion failed %" PRIu32 ", read failed %" PRIu32
+                ", CRC error %" PRIu32 ", power-on value %" PRIu32 ", skipped %" PRIu32,
+                this->resolution_, this->stats_.ok, this->stats_.conversion_failed, this->stats_.read_failed,
+                this->stats_.crc_error, this->stats_.power_on_value, this->stats_.skipped);
   LOG_UPDATE_INTERVAL(this);
 }
 
@@ -44,6 +51,7 @@ void DallasTemperatureSensor::update() {
     return;
 
   if (this->transaction_.is_pending()) {
+    this->stats_.skipped++;
     ESP_LOGD(TAG, "'%s': skipping a cycle, bus busy", LOG_STR_ARG(this->get_log_name()));
     return;
   }
@@ -82,6 +90,7 @@ static const LogString *transaction_status_to_str(one_wire::TransactionStatus st
 bool DallasTemperatureSensor::check_transaction_status_(one_wire::TransactionStatus status, bool conversion_step) {
   if (status == one_wire::TransactionStatus::TRANSACTION_STATUS_OK)
     return true;
+  (conversion_step ? this->stats_.conversion_failed : this->stats_.read_failed)++;
   const LogString *reason = transaction_status_to_str(status);
   ESP_LOGW(TAG, "'%s' - %s failed: %s", LOG_STR_ARG(this->get_log_name()),
            conversion_step ? LOG_STR_LITERAL("starting the conversion") : LOG_STR_LITERAL("reading scratch pad"),
@@ -104,8 +113,14 @@ void DallasTemperatureSensor::handle_transaction_done_(one_wire::TransactionStat
       return;
     }
     if (this->check_scratch_pad_()) {
+      this->stats_.ok++;
+      // The power-on value of the temperature register: the sensor was reset and did not convert
+      if (encode_value_le<int16_t>(this->scratch_pad_) == 0x0550)
+        this->stats_.power_on_value++;
       tempc = this->get_temp_c_();
       ESP_LOGD(TAG, "'%s': Got Temperature=%f°C", LOG_STR_ARG(this->get_log_name()), tempc);
+    } else {
+      this->stats_.crc_error++;
     }
   }
   // The cycle ends here. A failed conversion ends it too, without a read. Without a confirmed Convert T the

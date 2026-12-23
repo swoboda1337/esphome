@@ -2,6 +2,8 @@
 
 #ifdef USE_ONE_WIRE_RMT
 
+#include <cinttypes>
+
 #include <driver/gpio.h>
 #include <esp_idf_version.h>
 #include <soc/soc_caps.h>
@@ -150,6 +152,23 @@ void GPIORMTOneWireBus::dump_config() {
   if (timing.read_threshold_us > 15) {
     ESP_LOGW(TAG, "  Read threshold above 15 us: a DS18B20 only keeps a 0 valid for that long");
   }
+  using one_wire::TransactionStatus;
+  const auto &engine = this->engine_;
+  ESP_LOGCONFIG(TAG,
+                "  Stats since boot:\n"
+                "    Transactions: ok %" PRIu32 ", no presence %" PRIu32 ", bus low %" PRIu32 ", capture error %" PRIu32
+                ", timeout %" PRIu32 ", hardware error %" PRIu32 "\n"
+                "    Blocking calls failed: reset %" PRIu32 ", write %" PRIu32 ", read %" PRIu32
+                ", dropped while busy %" PRIu32 "\n"
+                "    Read Low: longest 1 %u us, shortest 0 %u us, threshold %u us",
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_OK),
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_NO_PRESENCE),
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_BUS_LOW),
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_CAPTURE_ERROR),
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_TIMEOUT),
+                engine.get_status_count(TransactionStatus::TRANSACTION_STATUS_HARDWARE_ERROR), this->resets_failed_,
+                this->writes_failed_, this->reads_failed_, this->calls_dropped_, engine.get_longest_one_low_us(),
+                engine.get_shortest_zero_low_us(), timing.read_threshold_us);
   this->dump_devices_(TAG);
 }
 
@@ -322,6 +341,8 @@ int GPIORMTOneWireBus::reset_int() {
     return 0;
   this->wake_channels_();
   const int result = this->engine_.reset_blocking();
+  if (result != 1)
+    this->resets_failed_++;
   this->log_dropped_calls_();
   return result;
 }
@@ -331,8 +352,11 @@ void GPIORMTOneWireBus::write_(const uint8_t *data, uint8_t num_bits) {
     return;
   this->wake_channels_();
   // On a failed bus, mark_failed() already named the cause
-  if (!this->engine_.write_blocking(data, num_bits) && !this->is_failed()) {
-    ESP_LOGW(TAG, "Writing %u bits to the bus failed", num_bits);
+  if (!this->engine_.write_blocking(data, num_bits)) {
+    this->writes_failed_++;
+    if (!this->is_failed()) {
+      ESP_LOGW(TAG, "Writing %u bits to the bus failed", num_bits);
+    }
   }
   this->log_dropped_calls_();
 }
@@ -353,8 +377,11 @@ void GPIORMTOneWireBus::read_(uint8_t *data, uint8_t num_bits) {
   if (!this->may_call_engine_())
     return;
   this->wake_channels_();
-  if (!this->engine_.read_blocking(data, num_bits) && !this->is_failed()) {
-    ESP_LOGW(TAG, "Reading %u bits from the bus failed, they read as 1", num_bits);
+  if (!this->engine_.read_blocking(data, num_bits)) {
+    this->reads_failed_++;
+    if (!this->is_failed()) {
+      ESP_LOGW(TAG, "Reading %u bits from the bus failed, they read as 1", num_bits);
+    }
   }
   this->log_dropped_calls_();
 }
@@ -381,6 +408,7 @@ bool GPIORMTOneWireBus::may_call_engine_() {
     return true;
   if (this->dropped_calls_ < UINT16_MAX)
     this->dropped_calls_++;
+  this->calls_dropped_++;
   return false;
 }
 

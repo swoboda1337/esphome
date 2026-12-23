@@ -18,6 +18,15 @@ class DallasTemperatureSensor final : public PollingComponent, public sensor::Se
  protected:
   uint8_t resolution_;
   uint8_t scratch_pad_[9] = {0};
+  // Since boot, for dump_config()
+  struct {
+    uint32_t ok{0};
+    uint32_t conversion_failed{0};
+    uint32_t read_failed{0};
+    uint32_t crc_error{0};
+    uint32_t power_on_value{0};
+    uint32_t skipped{0};
+  } stats_;
 
   /// Get the number of milliseconds we have to wait for the conversion phase.
   uint16_t millis_to_wait_for_conversion_() const;
