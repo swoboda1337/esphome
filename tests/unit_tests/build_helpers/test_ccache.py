@@ -73,16 +73,6 @@ def test_defaults_env(tmp_path: Path) -> None:
     assert "CCACHE_NOHASHDIR" not in env  # user value respected
 
 
-def test_defaults_env_without_depend_mode(tmp_path: Path) -> None:
-    with (
-        patch("esphome.core.CORE", SimpleNamespace(build_path=tmp_path / "b")),
-        patch.dict(os.environ, {}, clear=True),
-    ):
-        env = ccache.ccache_defaults_env(tmp_path / "cache", depend_mode=False)
-    assert "CCACHE_DEPEND" not in env
-    assert env["CCACHE_COMPILERCHECK"] == "content"
-
-
 def test_defaults_env_requires_build_path() -> None:
     with (
         patch("esphome.core.CORE", SimpleNamespace(build_path=None)),

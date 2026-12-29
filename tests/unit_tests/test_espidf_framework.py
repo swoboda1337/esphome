@@ -1761,7 +1761,7 @@ def test_ccache_env_default_enabled_when_available(tmp_path: Path) -> None:
     assert env["IDF_CCACHE_ENABLE"] == "1"
     assert env["CCACHE_DIR"] == str(tmp_path / "tools" / "ccache")
     assert env["CCACHE_NOHASHDIR"] == "true"
-    assert "CCACHE_DEPEND" not in env
+    assert env["CCACHE_DEPEND"] == "1"
     assert env["CCACHE_COMPILERCHECK"] == "content"
     assert env["CCACHE_BASEDIR"] == str((tmp_path / "build").resolve())
     # The pch cannot cache under ccache without these
@@ -1803,7 +1803,7 @@ def test_ccache_env_opt_in_without_binary(
         env = _ccache_env()
     assert env["IDF_CCACHE_ENABLE"] == "1"
     assert env["CCACHE_DIR"] == str(tmp_path / "tools" / "ccache")
-    assert "CCACHE_DEPEND" not in env
+    assert env["CCACHE_DEPEND"] == "1"
     assert "no ccache binary is on PATH" in caplog.text
 
 
@@ -1904,7 +1904,7 @@ def test_ccache_env_preserves_user_overrides(tmp_path: Path) -> None:
     assert "CCACHE_DIR" not in env
     assert "CCACHE_MAXSIZE" not in env
     assert env["IDF_CCACHE_ENABLE"] == "1"
-    assert "CCACHE_DEPEND" not in env
+    assert env["CCACHE_DEPEND"] == "1"
 
 
 def test_ccache_env_raises_without_build_path(tmp_path: Path) -> None:
