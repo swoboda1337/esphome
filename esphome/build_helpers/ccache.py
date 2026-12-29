@@ -124,12 +124,14 @@ def resolve_absolute_ccache_path() -> str | None:
     return absolute_tool(ccache) if ccache else None
 
 
-def ccache_defaults_env(cache_dir: Path) -> dict[str, str]:
+def ccache_defaults_env(cache_dir: Path, depend_mode: bool = True) -> dict[str, str]:
     """Default ``CCACHE_*`` values for a build subprocess (not os.environ).
 
     Values the user already set in the environment are respected. Depend
-    mode is on: both native backends emit depfiles (-MMD / CMake), which
-    keeps cache-miss overhead low.
+    mode keeps cache-miss overhead low where the backend emits depfiles
+    (-MMD / CMake); it has no preprocessor fallback, so a caller whose
+    builds differ in headers most sources include passes
+    ``depend_mode=False``.
     """
     from esphome.core import CORE
 
@@ -143,11 +145,12 @@ def ccache_defaults_env(cache_dir: Path) -> dict[str, str]:
         # ccache expands $VAR in its settings; $$ is a literal $
         "CCACHE_DIR": str(cache_dir).replace("$", "$$"),
         "CCACHE_NOHASHDIR": "true",
-        "CCACHE_DEPEND": "1",
         "CCACHE_BASEDIR": str(Path(CORE.build_path).resolve()).replace("$", "$$"),
         # ccache < 4.12 hashes IDF 6's per-build picolibc -specs= file by mtime
         "CCACHE_COMPILERCHECK": "content",
     }
+    if depend_mode:
+        defaults["CCACHE_DEPEND"] = "1"
     return {k: v for k, v in defaults.items() if k not in os.environ}
 
 

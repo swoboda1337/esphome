@@ -1321,8 +1321,9 @@ def _ccache_env() -> dict[str, str]:
     ``ESPHOME_ESP_IDF_PREFIX``), so it is shared across all projects and removed
     by ``esphome clean-all`` along with the framework.
 
-    Depend mode keeps cache-miss overhead low (hashes the compiler's depfiles
-    instead of preprocessing). ``CCACHE_BASEDIR`` rewrites the per-build
+    Depend mode is off: ``sdkconfig.h`` follows the component set and almost
+    every source includes it, so only the preprocessor fallback lets devices
+    share framework objects. ``CCACHE_BASEDIR`` rewrites the per-build
     absolute paths (generated ``sdkconfig`` include, etc.) so different devices
     share framework cache entries; it is scoped to the build dir on purpose --
     a broader base would also rewrite the shared IDF path under the cache dir
@@ -1363,7 +1364,8 @@ def _ccache_env() -> dict[str, str]:
         # probe-rejected ccache CMake would still find) cannot enable it
         return {"IDF_CCACHE_ENABLE": "0"}
 
-    env = ccache_defaults_env(get_idf_tools_path() / "ccache")
+    # sdkconfig.h differs between devices and nearly every source includes it
+    env = ccache_defaults_env(get_idf_tools_path() / "ccache", depend_mode=False)
     env.update(ccache_pch_env())
     # Exactly one canonical spelling ever reaches the build, whatever the
     # accepted input spelling was ("enable", "yes", ...)
