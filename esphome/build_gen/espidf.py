@@ -108,6 +108,14 @@ def _lwip_empty_sources_filter() -> str:
     return _LWIP_EMPTY_SOURCES_FILTER.replace("@FILTERS@", gates)
 
 
+# ccache hashes how many prefix maps a compile has, and IDF adds one per
+# component; the /IDF and /IDF_PROJECT maps already cover those directories.
+_COMPONENT_PREFIX_MAP_FILTER = """\
+idf_build_get_property(esphome_compile_options COMPILE_OPTIONS)
+list(FILTER esphome_compile_options EXCLUDE REGEX "^-fdebug-prefix-map=.*=/COMPONENT_[^/]*_DIR$")
+idf_build_set_property(COMPILE_OPTIONS "${esphome_compile_options}")"""
+
+
 # Runs after project() so the walk has happened; catches the remaining
 # silent path where the top-level out-var was renamed.
 _LDGEN_OVERRIDE_CHECK = """\
@@ -424,6 +432,8 @@ include($ENV{{IDF_PATH}}/tools/cmake/project.cmake)
 project({CORE.name})
 
 {ldgen_override_check}
+
+{_COMPONENT_PREFIX_MAP_FILTER}
 
 {_lwip_empty_sources_filter()}
 

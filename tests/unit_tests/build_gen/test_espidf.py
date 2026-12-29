@@ -272,6 +272,14 @@ def test_get_project_cmakelists_drops_empty_lwip_sources() -> None:
         assert lwip_empty_source_gate(*entry) in content
 
 
+def test_get_project_cmakelists_drops_component_prefix_maps() -> None:
+    """The per-component maps are dropped after project(), which adds them."""
+    content = _render()
+    filter_at = content.index("list(FILTER esphome_compile_options EXCLUDE REGEX")
+    assert filter_at > content.index("project(")
+    assert '"^-fdebug-prefix-map=.*=/COMPONENT_[^/]*_DIR$"' in content
+
+
 def test_get_project_cmakelists_declares_map_as_link_byproduct() -> None:
     """The map is a link byproduct only when IDF has not declared it itself."""
     content = _render()
@@ -701,6 +709,7 @@ def test_get_project_cmakelists_quotes_compile_flags(
         )
         for line in content.splitlines()
         if line.startswith("idf_build_set_property(COMPILE_OPTIONS ")
+        and line.endswith(" APPEND)")
     ]
     assert emitted == lines
 
@@ -740,6 +749,7 @@ def test_mixed_entry_routes_each_flag(entry: str) -> None:
         line
         for line in project.splitlines()
         if line.startswith("idf_build_set_property(COMPILE_OPTIONS ")
+        and line.endswith(" APPEND)")
     ]
     assert compile_lines == [
         'idf_build_set_property(COMPILE_OPTIONS "-DTEST=1" APPEND)'
@@ -788,6 +798,7 @@ def test_split_defines_keep_their_order(entry: str) -> None:
         line
         for line in content.splitlines()
         if line.startswith("idf_build_set_property(COMPILE_OPTIONS ")
+        and line.endswith(" APPEND)")
     ] == [
         'idf_build_set_property(COMPILE_OPTIONS "-DLEVEL=2" APPEND)',
         'idf_build_set_property(COMPILE_OPTIONS "-DLEVEL=1" APPEND)',
