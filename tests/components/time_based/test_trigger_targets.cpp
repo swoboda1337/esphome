@@ -37,4 +37,25 @@ TEST(TimeBasedCoverTest, StopsThePreviousActionBeforeTheNextOne) {
   EXPECT_EQ(events, "O-OC-CS");
 }
 
+TEST(TimeBasedCoverTest, RepeatedPositionDoesNotMoveAgain) {
+  events.clear();
+  TimeBasedCover cover;
+  cover.set_open_duration(10000);
+  cover.set_close_duration(10000);
+  cover.set_open_action(TriggerTarget<>(record<'O'>));
+  cover.set_close_action(TriggerTarget<>(record<'C'>));
+  cover.set_stop_action(TriggerTarget<>(record<'S'>));
+  cover.position = 0.0f;
+
+  cover.make_call().set_position(0.5f).perform();
+  EXPECT_EQ(events, "O");
+  delay(5100);  // the loop runs late, so the computed position overshoots the target
+  cover.loop();
+  EXPECT_EQ(events, "O-OS");
+  EXPECT_EQ(cover.position, 0.5f);
+
+  cover.make_call().set_position(0.5f).perform();
+  EXPECT_EQ(events, "O-OS");
+}
+
 }  // namespace esphome::time_based::testing

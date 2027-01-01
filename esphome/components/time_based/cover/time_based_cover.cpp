@@ -41,6 +41,7 @@ void TimeBasedCover::loop() {
     } else {
       this->start_direction_(COVER_OPERATION_IDLE);
     }
+    this->position = this->target_position_;
     this->publish_state();
   }
 
